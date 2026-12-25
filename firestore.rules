@@ -1,0 +1,265 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything unless explicitly permitted below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Reusable Global Helpers ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'khanmasaood129@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalStrLen(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll([
+          'phoneDisplay', 'whatsappDisplay', 'whatsappNumber', 'email',
+          'location', 'hours', 'easypaisaTitle', 'easypaisaNumber',
+          'jazzcashTitle', 'jazzcashNumber', 'bankTitle', 'bankName', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'phoneDisplay', 'whatsappDisplay', 'whatsappNumber', 'email',
+          'location', 'hours', 'easypaisaTitle', 'easypaisaNumber',
+          'jazzcashTitle', 'jazzcashNumber', 'bankTitle', 'bankName', 'updatedAt'
+        ])
+        && isStrLen(data.phoneDisplay, 1, 40)
+        && isStrLen(data.whatsappDisplay, 1, 40)
+        && isStrLen(data.whatsappNumber, 7, 20) && data.whatsappNumber.matches('^[0-9]{7,20}$')
+        && isStrLen(data.email, 3, 120)
+        && isStrLen(data.location, 1, 200)
+        && isStrLen(data.hours, 1, 120)
+        && isStrLen(data.easypaisaTitle, 1, 100)
+        && isStrLen(data.easypaisaNumber, 1, 40)
+        && isStrLen(data.jazzcashTitle, 1, 100)
+        && isStrLen(data.jazzcashNumber, 1, 40)
+        && isStrLen(data.bankTitle, 1, 120)
+        && isStrLen(data.bankName, 1, 200)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'bats', 'balls', 'batting-gloves', 'batting-pads',
+        'helmets', 'wk-gloves', 'shoes', 'kits',
+        'hardball-kits', 'accessories', 'international-jerseys', 'league-jerseys'
+      ];
+    }
+
+    function isValidCustomProduct(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'brand', 'category', 'originalPrice', 'price',
+          'discountPercent', 'rating', 'reviewCount', 'image', 'inStock',
+          'shortDescription', 'specs', 'variants', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'brand', 'category', 'originalPrice', 'price',
+          'discountPercent', 'rating', 'reviewCount', 'image', 'inStock',
+          'shortDescription', 'specs', 'variants', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isStrLen(data.name, 1, 140)
+        && isStrLen(data.brand, 1, 60)
+        && isValidCategory(data.category)
+        && data.originalPrice is number && data.originalPrice >= 0 && data.originalPrice <= 5000000
+        && data.price is number && data.price >= 0 && data.price <= 5000000
+        && data.discountPercent is number && data.discountPercent >= 0 && data.discountPercent <= 99
+        && data.rating is number && data.rating >= 0 && data.rating <= 5
+        && data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 1000000
+        && isStrLen(data.image, 1, 500)
+        && data.inStock is bool
+        && isStrLen(data.shortDescription, 1, 600)
+        && data.specs is list && data.specs.size() <= 10
+        && (data.specs.size() == 0 || data.specs[0] is string)
+        && data.variants is list && data.variants.size() >= 1 && data.variants.size() <= 10
+        && data.variants[0] is string
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductOverride(data) {
+      return data.keys().hasAll(['price', 'inStock', 'updatedAt'])
+        && data.keys().hasOnly(['price', 'inStock', 'updatedAt'])
+        && data.price is number && data.price >= 0 && data.price <= 5000000
+        && data.inStock is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderCustomer(cust) {
+      return cust is map
+        && cust.keys().hasAll([
+          'fullName', 'phone', 'email', 'city', 'address', 'postalCode', 'paymentMethod', 'notes'
+        ])
+        && cust.keys().hasOnly([
+          'fullName', 'phone', 'email', 'city', 'address', 'postalCode',
+          'paymentMethod', 'paymentReference', 'paymentProofName', 'notes'
+        ])
+        && isStrLen(cust.fullName, 1, 120)
+        && isStrLen(cust.phone, 5, 30)
+        && isStrLen(cust.email, 0, 120)
+        && isStrLen(cust.city, 1, 80)
+        && isStrLen(cust.address, 1, 300)
+        && isStrLen(cust.postalCode, 0, 20)
+        && cust.paymentMethod in ['cod', 'easypaisa', 'jazzcash', 'bank-transfer']
+        && isOptionalStrLen(cust, 'paymentReference', 80)
+        && isOptionalStrLen(cust, 'paymentProofName', 160)
+        && isStrLen(cust.notes, 0, 500);
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'userId', 'status', 'items', 'subtotal',
+          'savings', 'promoDiscount', 'total', 'customer', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber', 'userId', 'status', 'items', 'subtotal',
+          'savings', 'promoCode', 'promoDiscount', 'total', 'customer', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.orderNumber)
+        && isStrLen(data.userId, 1, 128)
+        && data.status in ['Processing', 'Packed', 'Shipped', 'Delivered']
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
+        && data.items[0] is map
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 50000000
+        && data.savings is number && data.savings >= 0 && data.savings <= 50000000
+        && isOptionalStrLen(data, 'promoCode', 40)
+        && data.promoDiscount is number && data.promoDiscount >= 0 && data.promoDiscount <= 50000000
+        && data.total is number && data.total >= 0 && data.total <= 50000000
+        && isValidOrderCustomer(data.customer)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['id', 'productId', 'userId', 'author', 'rating', 'comment', 'createdAt'])
+        && data.keys().hasOnly(['id', 'productId', 'userId', 'author', 'rating', 'comment', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.productId)
+        && isStrLen(data.userId, 1, 128)
+        && isStrLen(data.author, 1, 80)
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && isStrLen(data.comment, 1, 1000)
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Collection Rules ----------
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, write: if false;
+    }
+
+    match /storeSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'main';
+      allow list: if false;
+      allow create, update: if isValidId(settingId) && settingId == 'main'
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if false;
+    }
+
+    match /customProducts/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if resource.data.inStock is bool;
+      allow create: if isValidId(productId)
+        && isValidCustomProduct(incoming())
+        && incoming().id == productId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(productId)
+        && isValidCustomProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'brand', 'category', 'originalPrice', 'price',
+          'discountPercent', 'image', 'inStock', 'shortDescription',
+          'specs', 'variants', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /productOverrides/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if resource.data.price is number;
+      allow create, update: if isValidId(productId)
+        && isValidProductOverride(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /orders/{orderNumber} {
+      allow get: if isSignedIn() && isValidId(orderNumber)
+        && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(orderNumber)
+        && isValidOrder(incoming())
+        && incoming().orderNumber == orderNumber
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'Processing'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(orderNumber)
+        && isValidOrder(incoming())
+        && incoming().userId == existing().userId
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isSignedIn() && isValidId(orderNumber) && isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if resource.data.productId is string;
+      allow create: if isVerifiedUser()
+        && isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().id == reviewId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reviewId)
+        && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

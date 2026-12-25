@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Storefront contact, WhatsApp, and payment account display details managed by the store owner.",
+      "type": "object",
+      "properties": {
+        "phoneDisplay": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "whatsappDisplay": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^[0-9]{7,20}$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "hours": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "easypaisaTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "easypaisaNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "jazzcashTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "jazzcashNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "bankTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bankName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (request.time)" }
+      },
+      "required": [
+        "phoneDisplay",
+        "whatsappDisplay",
+        "whatsappNumber",
+        "email",
+        "location",
+        "hours",
+        "easypaisaTitle",
+        "easypaisaNumber",
+        "jazzcashTitle",
+        "jazzcashNumber",
+        "bankTitle",
+        "bankName",
+        "updatedAt"
+      ]
+    },
+    "CustomProduct": {
+      "title": "CustomProduct",
+      "description": "Custom cricket gear or team jersey added from the Admin Panel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "bats",
+            "balls",
+            "batting-gloves",
+            "batting-pads",
+            "helmets",
+            "wk-gloves",
+            "shoes",
+            "kits",
+            "hardball-kits",
+            "accessories",
+            "international-jerseys",
+            "league-jerseys"
+          ]
+        },
+        "originalPrice": { "type": "number" },
+        "price": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "image": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "inStock": { "type": "boolean" },
+        "shortDescription": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "specs": { "type": "array", "description": "Up to 10 short specification strings" },
+        "variants": { "type": "array", "description": "Up to 10 variant label strings" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "brand",
+        "category",
+        "originalPrice",
+        "price",
+        "discountPercent",
+        "rating",
+        "reviewCount",
+        "image",
+        "inStock",
+        "shortDescription",
+        "specs",
+        "variants",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductOverride": {
+      "title": "ProductOverride",
+      "description": "Admin price and stock status override for a built-in catalog item.",
+      "type": "object",
+      "properties": {
+        "price": { "type": "number" },
+        "inStock": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["price", "inStock", "updatedAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Customer order with private delivery PII and compact line-item snapshot (no base64 images).",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["Processing", "Packed", "Shipped", "Delivered"] },
+        "items": { "type": "array", "description": "Bounded list of up to 50 order line items" },
+        "subtotal": { "type": "number" },
+        "savings": { "type": "number" },
+        "promoCode": { "type": "string", "maxLength": 40 },
+        "promoDiscount": { "type": "number" },
+        "total": { "type": "number" },
+        "customer": { "type": "object", "description": "Customer delivery and payment reference details (no base64 proof)" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNumber",
+        "userId",
+        "status",
+        "items",
+        "subtotal",
+        "savings",
+        "promoDiscount",
+        "total",
+        "customer",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductReview": {
+      "title": "ProductReview",
+      "description": "Public customer product review without private PII or base64 blobs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "userId", "author", "rating", "comment", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted allowlist entry granting store admin privileges.",
+      "type": "object",
+      "properties": {
+        "active": { "type": "boolean" }
+      },
+      "required": ["active"]
+    }
+  },
+  "firestore": {
+    "/storeSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Global storefront contact, WhatsApp, and payment account details (doc id: main)."
+    },
+    "/customProducts/{productId}": {
+      "schema": { "$ref": "#/entities/CustomProduct" },
+      "description": "Admin-created cricket products shown across the storefront catalog."
+    },
+    "/productOverrides/{productId}": {
+      "schema": { "$ref": "#/entities/ProductOverride" },
+      "description": "Admin price and stock status overrides for built-in catalog products."
+    },
+    "/orders/{orderNumber}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Private customer orders isolated to their owner UID and store admin."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ProductReview" },
+      "description": "Public product reviews authored by verified signed-in customers."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Server-managed admin role records (read-only to client)."
+    }
+  }
+}
